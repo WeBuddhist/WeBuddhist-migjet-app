@@ -22,7 +22,7 @@ The WeBuddhist app, in Flutter, and the mother app for community apps. A communi
 
 ## Branches and commits
 - In the mother app, branch from `develop` and open pull requests to `develop`. Never push to `develop` or `main`.
-- In a community app, work on `main`.
+- In this community app (Migjet), build each feature on `feat/<name>` from `main`. Merge it into `dev` to try it on our own phone, then open a pull request to `main`, which users test. Never push to `main`, and never merge `dev` into it.
 - Conventional Commits with a scope: `feat(brand): …`, `fix(reader): …`.
 
 ## Brands
@@ -36,6 +36,9 @@ Every app shares one Tolgee project. Add new keys as `docs/tolgee.md` says, and 
 
 ## Secrets
 Never print, paste or commit the values in `.env*` files. Name keys only.
+
+## Working on Migjet
+Start every feature, fix or redesign with the `migjet-loop` skill in `.claude/skills/`. It calls the others. [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md) hold the design context.
 
 ## More
 - [brand/README.md](brand/README.md): brand keys and switches
