@@ -70,7 +70,8 @@ DEVELOPER_ARCHITECTURE_GUIDE.docx
 lib/features/practice/specs/routines-openapi.yaml
 
 # claude
-.claude
+.claude/*
+!.claude/skills/
 CLAUDE.md
 /docs/notification/notification.md
 
