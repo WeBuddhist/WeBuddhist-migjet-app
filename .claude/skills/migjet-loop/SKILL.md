@@ -103,7 +103,7 @@ Status `In review`. Do all of it, in this order, without being asked:
 2. `code-review` at high effort against `main`. Check each finding against the code, fix the real ones, one `fix(…)` commit each, and note why you left any.
 3. Screens changed: `impeccable` audit (it reads Flutter), plus the checklist in `migjet-flutter`.
 4. Sign-in, personal data, storage or the network layer changed: `security-review`.
-5. Every check in `AGENTS.md`, and the brand tests again with `brand/migjet/brand.json`. The Tolgee checks and `flutter analyze` can run beside the full test run. Run the brand test runs one after another: test runs share `build/`. Fix failures; never skip or weaken a test.
+5. Every check in `AGENTS.md`, and the brand tests again with `brand/migjet/brand.json`. Run `flutter pub get --enforce-lockfile` first, by itself. Then the Tolgee checks and `flutter analyze --no-pub` can run beside the full `flutter test --no-pub`; without `--no-pub` they refresh packages at the same time and the tests fail to start. Run the brand test runs one after another: test runs share `build/`. Read the end of each log: it must say all tests passed. Fix failures; never skip or weaken a test.
 
 If fixes changed much, review once more.
 
