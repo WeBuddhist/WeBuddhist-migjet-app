@@ -1,0 +1,170 @@
+name: 🏔️ Migjet Android release
+
+# Builds a signed AAB of the Migjet brand (brand/migjet/brand.json) and uploads
+# it to Google Play. Started by hand only (Actions → this workflow → Run).
+# The WeBuddhist workflows in this repo stay disabled: they build org.pecha.app.
+#
+# Secrets (repo WeBuddhist/WeBuddhist-migjet-app):
+#   PLAY_SERVICE_ACCOUNT_JSON     key of migjet-publisher@webuddhist-app (Play Console: Migjet only)
+#   GOOGLE_SERVICES_JSON_BASE64   Firebase file with the org.pecha.migjet entry
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#   <PREFIX>LIBRARY_API_KEY, <PREFIX>LIBRARY_CHANTS_TAG_ID   (STAGING_ for the testing server)
+#   STT_API_URL (optional)
+#
+# Google Play only accepts uploads through the API after the first AAB was
+# uploaded by hand in Play Console.
+
+on:
+  workflow_dispatch:
+    inputs:
+      track:
+        description: Google Play track
+        type: choice
+        options: [internal, alpha, beta, production]
+        default: internal
+      server:
+        description: Server the app talks to (staging = testing server)
+        type: choice
+        options: [staging, dev, prod]
+        default: staging
+      upload_to_store:
+        description: Upload to Google Play (off = only build the AAB)
+        type: boolean
+        default: true
+      release_notes:
+        description: Play "What's new" text (optional)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migjet-android-release
+  cancel-in-progress: false
+
+env:
+  BRAND_FILE: brand/migjet/brand.json
+  FLAVOR: prod
+
+jobs:
+  android:
+    name: Migjet • ${{ inputs.server }} → ${{ inputs.track }}
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: 📂 Checkout
+        uses: actions/checkout@v4
+
+      - name: 🏷️ Read brand and version
+        run: |
+          package_name="$(jq -r '.BRAND_PACKAGE_NAME' "$BRAND_FILE")"
+          version_name="$(grep -E '^version:' pubspec.yaml | head -n1 | sed -E 's/^version:[[:space:]]*//; s/\+.*$//')"
+          base_build="$(grep -E '^version:' pubspec.yaml | head -n1 | sed -E 's/.*\+//')"
+          # Every run gets a higher versionCode than pubspec's, so Play never refuses it as a duplicate.
+          build_number=$(( base_build + GITHUB_RUN_NUMBER ))
+          [ -n "$package_name" ] && [ "$package_name" != "null" ] || { echo "::error::BRAND_PACKAGE_NAME missing in $BRAND_FILE"; exit 1; }
+          echo "PACKAGE_NAME=$package_name" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$version_name" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$build_number" >> "$GITHUB_ENV"
+          echo "Migjet $package_name $version_name (+$build_number)"
+
+      - name: ☕ Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 🐘 Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: 🐦 Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.41.9
+          cache: true
+
+      - name: 📝 Create .env file (${{ inputs.server }} server)
+        env:
+          LIBRARY_API_KEY:               ${{ secrets.LIBRARY_API_KEY }}
+          LIBRARY_CHANTS_TAG_ID:         ${{ secrets.LIBRARY_CHANTS_TAG_ID }}
+          STAGING_LIBRARY_API_KEY:       ${{ secrets.STAGING_LIBRARY_API_KEY }}
+          STAGING_LIBRARY_CHANTS_TAG_ID: ${{ secrets.STAGING_LIBRARY_CHANTS_TAG_ID }}
+          DEV_LIBRARY_API_KEY:           ${{ secrets.DEV_LIBRARY_API_KEY }}
+          DEV_LIBRARY_CHANTS_TAG_ID:     ${{ secrets.DEV_LIBRARY_CHANTS_TAG_ID }}
+          STT_API_URL:                   ${{ secrets.STT_API_URL }}
+        run: bash ci/scripts/create_env_files.sh "${{ inputs.server }}"
+
+      - name: 🔥 Write Migjet's google-services.json
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          [ -n "$GOOGLE_SERVICES_JSON_BASE64" ] || { echo "::error::GOOGLE_SERVICES_JSON_BASE64 is not set"; exit 1; }
+          # The prod flavor reads src/prod/, which takes precedence over android/app/.
+          echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 --decode > android/app/src/prod/google-services.json
+          jq -e --arg p "$PACKAGE_NAME" '.client[] | select(.client_info.android_client_info.package_name == $p)' \
+            android/app/src/prod/google-services.json > /dev/null \
+            || { echo "::error::google-services.json has no entry for $PACKAGE_NAME"; exit 1; }
+
+      - name: 🔐 Decode upload keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          [ -n "$ANDROID_KEYSTORE_BASE64" ] || { echo "::error::ANDROID_KEYSTORE_BASE64 is not set — the release cannot be signed."; exit 1; }
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload-keystore.jks"
+          # build.gradle.kts treats a non-blank CM_KEYSTORE_PATH as CI mode.
+          echo "CM_KEYSTORE_PATH=$RUNNER_TEMP/upload-keystore.jks" >> "$GITHUB_ENV"
+
+      - name: 📦 flutter pub get
+        run: flutter pub get --enforce-lockfile
+
+      - name: 🏗️ Build App Bundle
+        env:
+          CM_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          CM_KEY_ALIAS:         ${{ secrets.ANDROID_KEY_ALIAS }}
+          CM_KEY_PASSWORD:      ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          flutter build appbundle --release \
+            --flavor "$FLAVOR" -t "lib/main_${{ inputs.server }}.dart" \
+            --dart-define-from-file="$BRAND_FILE" \
+            --build-name "$VERSION_NAME" --build-number "$BUILD_NUMBER"
+
+      - name: 🔎 Check the bundle is Migjet
+        run: |
+          aab="$(ls build/app/outputs/bundle/${FLAVOR}Release/*.aab)"
+          echo "Bundle: $aab"
+          unzip -p "$aab" base/manifest/AndroidManifest.xml | strings | grep -q "$PACKAGE_NAME" \
+            || { echo "::error::The bundle is not $PACKAGE_NAME"; exit 1; }
+
+      - name: ⬆️ Keep the AAB as a run artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: migjet-${{ inputs.server }}-${{ env.BUILD_NUMBER }}
+          path: |
+            build/app/outputs/bundle/${{ env.FLAVOR }}Release/*.aab
+            build/app/outputs/mapping/${{ env.FLAVOR }}Release/mapping.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: 📝 Write Play release notes
+        if: ${{ inputs.upload_to_store && inputs.release_notes != '' }}
+        env:
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/whatsnew"
+          printf '%s\n' "$RELEASE_NOTES" > "$RUNNER_TEMP/whatsnew/whatsnew-en-US"
+          echo "WHATSNEW_DIR=$RUNNER_TEMP/whatsnew" >> "$GITHUB_ENV"
+
+      - name: 🚀 Upload to Google Play (${{ inputs.track }})
+        if: ${{ inputs.upload_to_store }}
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: ${{ env.PACKAGE_NAME }}
+          releaseFiles: build/app/outputs/bundle/${{ env.FLAVOR }}Release/*.aab
+          track: ${{ inputs.track }}
+          status: completed
+          mappingFile: build/app/outputs/mapping/${{ env.FLAVOR }}Release/mapping.txt
+          whatsNewDirectory: ${{ env.WHATSNEW_DIR }}
