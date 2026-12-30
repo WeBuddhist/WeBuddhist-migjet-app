@@ -155,13 +155,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (Brand.featureSimple &&
           !auth.isLoading &&
           !ref.read(splashHoldProvider)) {
+        final path = state.fullPath ?? AppRoutes.home;
+        final mode = ref.read(homeModeProvider);
         final simple = simpleModeRedirect(
-          path: state.fullPath ?? AppRoutes.home,
-          mode: ref.read(homeModeProvider),
+          path: path,
+          mode: mode,
           isSignedIn: auth.isLoggedIn || auth.isGuest,
           opensSpaceLink: ref.read(pendingSpaceEntryProvider) != null,
         );
-        if (simple.handled) return simple.redirect;
+        if (simple.handled) {
+          final link = linkToKeep(path: path, uri: state.uri, mode: mode);
+          if (link != null) {
+            ref.read(pendingRouteProvider.notifier).state = link;
+          }
+          return simple.redirect;
+        }
       }
       return RouteGuard.redirect(
         context,

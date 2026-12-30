@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_pecha/core/brand/brand_logo.dart';
+import 'package:flutter_pecha/core/config/router/app_routes.dart';
+import 'package:flutter_pecha/core/config/router/pending_route_provider.dart';
 import 'package:flutter_pecha/core/l10n/generated/app_localizations.dart';
 import 'package:flutter_pecha/features/simple_mode/domain/simple_home.dart';
 import 'package:flutter_pecha/features/simple_mode/presentation/providers/simple_mode_providers.dart';
 import 'package:flutter_pecha/features/simple_mode/presentation/widgets/simple_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 /// The first page: Simple or Normal. Usually a helper answers it, once.
 /// Each choice shows a small picture of its Home.
@@ -20,6 +23,15 @@ class ChooseHomeScreen extends ConsumerWidget {
     final ink = home.ink(brightness);
     final language = Localizations.localeOf(context).languageCode;
     final notifier = ref.read(homeModeProvider.notifier);
+
+    // A link opened before the choice can leave copies of this page on top
+    // of each other. Going to it again leaves one, and the router's redirect
+    // then leads on from there.
+    void choose(VoidCallback save) {
+      save();
+      context.go(AppRoutes.chooseHome);
+    }
+
     final main = home.bricks.firstWhere((b) => b.dates == null);
 
     Widget name(String text, double size, Color color) => FittedBox(
@@ -51,7 +63,11 @@ class ChooseHomeScreen extends ConsumerWidget {
                 flex: 5,
                 child: _Choice(
                   color: main.background,
-                  onPressed: notifier.chooseSimple,
+                  onPressed: () {
+                    // Simple opens no links, so none waits for a later login.
+                    ref.read(pendingRouteProvider.notifier).state = null;
+                    choose(notifier.chooseSimple);
+                  },
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -68,7 +84,7 @@ class ChooseHomeScreen extends ConsumerWidget {
                 child: _Choice(
                   color: Colors.transparent,
                   border: ink,
-                  onPressed: notifier.chooseNormal,
+                  onPressed: () => choose(notifier.chooseNormal),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [

@@ -446,6 +446,7 @@ class NotificationService {
       _logger.warning('Router/container not initialized, cannot navigate');
       return;
     }
+    if (isOnSimpleHome(_router!)) return;
 
     final payload = response.payload;
     if (payload != null && payload.isNotEmpty) {

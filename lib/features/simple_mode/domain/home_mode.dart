@@ -47,7 +47,31 @@ enum HomeMode {
       return goTo(AppRoutes.chooseHome);
     case HomeMode.unset || HomeMode.normal:
       return isSimplePage || path == AppRoutes.chooseHome
-          ? goTo(AppRoutes.home)
+          // Signed out, straight to login: by way of Home, the guard would
+          // forget the link that is waiting (see [linkToKeep]).
+          ? goTo(isSignedIn ? AppRoutes.home : AppRoutes.login)
           : leave;
   }
+}
+
+/// The page a link asked for on a phone where nobody has chosen a Home yet,
+/// to open after they choose Normal and sign in. Null when it is only the
+/// app starting.
+String? linkToKeep({
+  required String path,
+  required Uri uri,
+  required HomeMode mode,
+}) {
+  const startPages = {
+    AppRoutes.splash,
+    AppRoutes.home,
+    AppRoutes.login,
+    AppRoutes.onboarding,
+    AppRoutes.chooseHome,
+  };
+  return mode != HomeMode.unset ||
+          startPages.contains(path) ||
+          path.startsWith(AppRoutes.simpleHome)
+      ? null
+      : uri.toString();
 }

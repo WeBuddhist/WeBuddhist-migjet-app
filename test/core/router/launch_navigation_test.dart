@@ -75,4 +75,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(runs, ['first', 'second']);
   });
+
+  testWidgets('drops links and taps on the Simple Home', (tester) async {
+    final router = GoRouter(
+      initialLocation: '/simple',
+      routes: [
+        GoRoute(
+          path: '/simple',
+          builder: (_, __) => const Text('simple'),
+          routes: [
+            GoRoute(path: ':id', builder: (_, __) => const Text('prayer')),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    unawaited(router.push('/simple/daily'));
+    await tester.pumpAndSettle();
+
+    var runs = 0;
+    expect(runWhenOffSplash(router, () => runs++), isTrue);
+    expect(runs, 0);
+    expect(find.text('prayer'), findsOneWidget);
+  });
 }
