@@ -2,7 +2,9 @@
 // It offers social login options and a guest login button.
 
 import 'package:flutter/material.dart';
+import 'package:flutter_pecha/core/brand/brand.dart';
 import 'package:flutter_pecha/core/widgets/logo_label.dart';
+import 'package:flutter_pecha/features/simple_mode/presentation/providers/simple_mode_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_pecha/features/auth/presentation/providers/state_providers.dart';
 import '../widgets/auth_buttons.dart';
@@ -24,6 +26,14 @@ class LoginPage extends ConsumerWidget {
         !authState.isGuest;
 
     return Scaffold(
+      appBar:
+          Brand.featureSimple
+              ? AppBar(
+                leading: BackButton(
+                  onPressed: ref.read(homeModeProvider.notifier).chooseAgain,
+                ),
+              )
+              : null,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Padding(

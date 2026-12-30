@@ -226,6 +226,10 @@ abstract final class Brand {
     defaultValue: true,
   );
 
+  static const bool featureSimple = bool.fromEnvironment(
+    'BRAND_FEATURE_SIMPLE',
+  );
+
   static bool isEnabled(BrandFeature feature) => switch (feature) {
     BrandFeature.connect => featureConnect,
     BrandFeature.spaces => featureSpaces,
@@ -239,6 +243,7 @@ abstract final class Brand {
     BrandFeature.timer => featureTimer,
     BrandFeature.poems => featurePoems,
     BrandFeature.learn => featureLearn,
+    BrandFeature.simple => featureSimple,
   };
 
   /// Every setting by its key, as compiled into this build. Tests compare it
@@ -285,6 +290,7 @@ abstract final class Brand {
     'BRAND_FEATURE_TIMER': featureTimer,
     'BRAND_FEATURE_POEMS': featurePoems,
     'BRAND_FEATURE_LEARN': featureLearn,
+    'BRAND_FEATURE_SIMPLE': featureSimple,
   };
 }
 
@@ -304,4 +310,5 @@ enum BrandFeature {
   timer,
   poems,
   learn,
+  simple,
 }

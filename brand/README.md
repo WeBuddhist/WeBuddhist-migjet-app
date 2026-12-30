@@ -38,6 +38,8 @@ All keys are flat in `brand.json`. Text and colours are JSON strings, colours as
 ## Feature switches
 A switch that's `false` removes the feature's own ways in: its tabs, tiles, buttons and menu rows. A link or notification into it opens Home. Other features' flows still open it (a plan task still opens the timer), so nothing breaks halfway. Its code stays in the build.
 
-Switches: `CONNECT`, `SPACES`, `PRACTICE`, `PLANS`, `READER`, `CHAT`, `PRAYER_REQUESTS`, `MALA`, `CALENDAR`, `TIMER`, `POEMS`, `LEARN`. Sign-in, onboarding, notifications, Home and Me have none.
+Switches: `CONNECT`, `SPACES`, `PRACTICE`, `PLANS`, `READER`, `CHAT`, `PRAYER_REQUESTS`, `MALA`, `CALENDAR`, `TIMER`, `POEMS`, `LEARN`, `SIMPLE`. Sign-in, onboarding, notifications, Home and Me have none.
+
+`SIMPLE` adds a first page that asks for a Simple or a Normal Home. The Simple Home needs no login, and its bricks, colours and prayers are in `simple_home.json`, `simple_prayers.json` and the pictures they name, in `brand/<app-id>/assets/`: see `lib/features/simple_mode/doc/README.md`.
 
 A new feature in a community app goes behind a new switch, off for `webuddhist` and `template`, so it can be offered to the mother app.

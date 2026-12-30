@@ -10572,6 +10572,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open WeBuddhist'**
   String get home_widget_open_app;
+
+  /// Title of the first page, which asks for a Simple or a Normal Home screen
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get home_mode_choose;
+
+  /// A Home screen with a few large buttons, for elders. Also its row in Settings
+  ///
+  /// In en, this message translates to:
+  /// **'Simple'**
+  String get home_mode_simple;
+
+  /// The usual Home screen, the other choice next to home_mode_simple
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get home_mode_normal;
+
+  /// Simple Home: the day of the Tibetan month
+  ///
+  /// In en, this message translates to:
+  /// **'Day {day}'**
+  String simple_home_tibetan_day(String day);
 }
 
 class _AppLocalizationsDelegate

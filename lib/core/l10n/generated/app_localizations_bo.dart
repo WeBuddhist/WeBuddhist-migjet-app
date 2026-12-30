@@ -6164,4 +6164,18 @@ class AppLocalizationsBo extends AppLocalizations {
 
   @override
   String get home_widget_open_app => 'WeBuddhist ཁ་ཕྱེ།';
+
+  @override
+  String get home_mode_choose => 'འདེམས་རོགས།';
+
+  @override
+  String get home_mode_simple => 'སྟབས་བདེ།';
+
+  @override
+  String get home_mode_normal => 'སྤྱིར་བཏང་།';
+
+  @override
+  String simple_home_tibetan_day(String day) {
+    return 'ཚེས་ $day';
+  }
 }
