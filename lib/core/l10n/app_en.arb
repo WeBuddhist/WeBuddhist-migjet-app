@@ -3580,5 +3580,39 @@
   "home_widget_open_app": "Open WeBuddhist",
   "@home_widget_open_app": {
     "description": "Home screen widget: small button-like label under home_widget_verse_ready; tapping the widget opens the app"
+  },
+  "home_mode_choose": "Choose",
+  "@home_mode_choose": {
+    "description": "Title of the first page, which asks for a Simple or a Normal Home screen"
+  },
+  "home_mode_simple": "Simple",
+  "@home_mode_simple": {
+    "description": "A Home screen with a few large buttons, for elders. Also its row in Settings"
+  },
+  "home_mode_normal": "Normal",
+  "@home_mode_normal": {
+    "description": "The usual Home screen, the other choice next to home_mode_simple"
+  },
+  "simple_home_tibetan_day": "Day {day}",
+  "@simple_home_tibetan_day": {
+    "description": "Simple Home: the day of the Tibetan month",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "simple_lesson_part": "Part {number}",
+  "@simple_lesson_part": {
+    "description": "Simple Home, a lesson: spoken name of the button for one of its recordings",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "simple_lesson_back_30": "Back 30 seconds",
+  "@simple_lesson_back_30": {
+    "description": "Simple Home, a lesson: spoken name of the button that goes back in the recording"
   }
 }

@@ -23,7 +23,7 @@ All keys are flat in `brand.json`. Text and colours are JSON strings, colours as
 | `BRAND_PACKAGE_NAME` | The Android package name, which the Play Store and Firebase use to tell apps apart |
 | `BRAND_WORDMARK_FIRST`, `BRAND_WORDMARK_SECOND` | The two words of the splash screen wordmark; the second may be empty |
 | `BRAND_LOGO_ASSET` | The logo image, in a folder `pubspec.yaml` lists under `assets:` ([Images](#images)). Empty: the app's first letter in a circle |
-| `BRAND_LANGUAGES` | Interface languages, comma-separated: any of `en,zh,zh-Hans,bo,hi,mr,mn,ne,th,my,vi,si,it` |
+| `BRAND_LANGUAGES` | Interface languages, comma-separated: any of `en,zh,zh-Hans,bo,hi,mr,mn,ne,th,my,vi,si,it`. A fresh install starts in the first one |
 | `BRAND_COLOR_PRIMARY` … `_PRIMARY_SURFACE` | The main colour and its shades: light (20% white), dark (25% black), darkest (42% black), container (90% white), surface (95% white) |
 | `BRAND_COLOR_SURFACE_LIGHT` | The light theme's background |
 | `BRAND_RADIUS_CARD`, `_BUTTON`, `_INPUT`, `_CHIP` | Corner radii in points, whole numbers; snack bars use the chip radius |
@@ -38,6 +38,8 @@ All keys are flat in `brand.json`. Text and colours are JSON strings, colours as
 ## Feature switches
 A switch that's `false` removes the feature's own ways in: its tabs, tiles, buttons and menu rows. A link or notification into it opens Home. Other features' flows still open it (a plan task still opens the timer), so nothing breaks halfway. Its code stays in the build.
 
-Switches: `CONNECT`, `SPACES`, `PRACTICE`, `PLANS`, `READER`, `CHAT`, `PRAYER_REQUESTS`, `MALA`, `CALENDAR`, `TIMER`, `POEMS`, `LEARN`. Sign-in, onboarding, notifications, Home and Me have none.
+Switches: `CONNECT`, `SPACES`, `PRACTICE`, `PLANS`, `READER`, `CHAT`, `PRAYER_REQUESTS`, `MALA`, `CALENDAR`, `TIMER`, `POEMS`, `LEARN`, `SIMPLE`. Sign-in, onboarding, notifications, Home and Me have none.
+
+`SIMPLE` adds a first page that asks for a Simple or a Normal Home. The Simple Home needs no login, and its bricks, colours and prayers are in `simple_home.json`, `simple_prayers.json` and the pictures they name, in `brand/<app-id>/assets/`: see `lib/features/simple_mode/doc/README.md`.
 
 A new feature in a community app goes behind a new switch, off for `webuddhist` and `template`, so it can be offered to the mother app.

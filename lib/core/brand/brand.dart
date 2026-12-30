@@ -64,15 +64,12 @@ abstract final class Brand {
   static String displayName(String translatedTitle) =>
       id == 'webuddhist' ? translatedTitle : appName;
 
-  /// The language a fresh install starts in: English when this brand offers
-  /// it, else the first language it lists.
+  /// The language a fresh install starts in: the first one this brand lists.
   static final String defaultLanguage =
-      offersLanguage('en')
-          ? 'en'
-          : languagesSetting
-              .split(',')
-              .map((code) => code.trim())
-              .firstWhere((code) => code.isNotEmpty, orElse: () => 'en');
+      languagesSetting
+          .split(',')
+          .map((code) => code.trim())
+          .firstWhere((code) => code.isNotEmpty, orElse: () => 'en');
 
   /// [items] without the languages this brand left out, in their order.
   static List<T> filterLanguages<T>(
@@ -229,6 +226,10 @@ abstract final class Brand {
     defaultValue: true,
   );
 
+  static const bool featureSimple = bool.fromEnvironment(
+    'BRAND_FEATURE_SIMPLE',
+  );
+
   static bool isEnabled(BrandFeature feature) => switch (feature) {
     BrandFeature.connect => featureConnect,
     BrandFeature.spaces => featureSpaces,
@@ -242,6 +243,7 @@ abstract final class Brand {
     BrandFeature.timer => featureTimer,
     BrandFeature.poems => featurePoems,
     BrandFeature.learn => featureLearn,
+    BrandFeature.simple => featureSimple,
   };
 
   /// Every setting by its key, as compiled into this build. Tests compare it
@@ -288,6 +290,7 @@ abstract final class Brand {
     'BRAND_FEATURE_TIMER': featureTimer,
     'BRAND_FEATURE_POEMS': featurePoems,
     'BRAND_FEATURE_LEARN': featureLearn,
+    'BRAND_FEATURE_SIMPLE': featureSimple,
   };
 }
 
@@ -307,4 +310,5 @@ enum BrandFeature {
   timer,
   poems,
   learn,
+  simple,
 }

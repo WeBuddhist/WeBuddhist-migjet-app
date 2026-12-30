@@ -2,6 +2,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_pecha/core/config/router/app_routes.dart';
 import 'package:go_router/go_router.dart';
 
+/// Whether the Simple Home is under whatever [router] shows. It opens nothing
+/// but its own prayers, so links and notification taps are ignored there.
+bool isOnSimpleHome(GoRouter router) {
+  final configuration = router.routerDelegate.currentConfiguration;
+  return configuration.isNotEmpty &&
+      configuration.uri.pathSegments.firstOrNull ==
+          AppRoutes.simpleHome.substring(1);
+}
+
 /// Runs [navigate] once [router] has left the splash, or at once when it
 /// already has.
 ///
@@ -14,8 +23,9 @@ import 'package:go_router/go_router.dart';
 /// so Back returns there instead of to the splash.
 ///
 /// Watches the router's base location, which ignores pushed pages. Each call
-/// runs [navigate] exactly once; calls made while waiting run in order.
-/// Returns true when [navigate] ran at once.
+/// runs [navigate] exactly once; calls made while waiting run in order. On
+/// the Simple Home [navigate] is dropped instead (see [isOnSimpleHome]).
+/// Returns true when there was nothing to wait for.
 bool runWhenOffSplash(GoRouter router, VoidCallback navigate) {
   final delegate = router.routerDelegate;
 
@@ -25,15 +35,19 @@ bool runWhenOffSplash(GoRouter router, VoidCallback navigate) {
         configuration.uri.path != AppRoutes.splash;
   }
 
+  void run() {
+    if (!isOnSimpleHome(router)) navigate();
+  }
+
   if (offSplash()) {
-    navigate();
+    run();
     return true;
   }
 
   void onRouterChanged() {
     if (!offSplash()) return;
     delegate.removeListener(onRouterChanged);
-    navigate();
+    run();
   }
 
   delegate.addListener(onRouterChanged);

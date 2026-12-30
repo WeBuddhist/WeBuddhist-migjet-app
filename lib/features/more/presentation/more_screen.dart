@@ -20,6 +20,7 @@ import 'package:flutter_pecha/features/feedback/presentation/screens/help_contac
 import 'package:flutter_pecha/features/feedback/presentation/utils/help_contact_analytics.dart';
 import 'package:flutter_pecha/features/more/presentation/providers/sign_in_account_provider.dart';
 import 'package:flutter_pecha/features/notifications/presentation/notification_settings_screen.dart';
+import 'package:flutter_pecha/features/simple_mode/presentation/providers/simple_mode_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -78,6 +79,13 @@ class MoreScreen extends ConsumerWidget {
             if (Brand.featureCalendar) const CalendarTypeSettingsRow(),
             _buildNotificationRow(context, localizations),
             _buildThemeToggleRow(context, ref, isDarkMode, localizations),
+            if (Brand.featureSimple)
+              _buildSettingsRow(
+                context,
+                icon: Icons.grid_view_rounded,
+                title: localizations.home_mode_simple,
+                onTap: ref.read(homeModeProvider.notifier).chooseSimple,
+              ),
             const SizedBox(height: 24),
 
             // More Section

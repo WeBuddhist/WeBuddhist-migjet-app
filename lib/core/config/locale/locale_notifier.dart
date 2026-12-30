@@ -59,7 +59,8 @@ class LocaleNotifier extends StateNotifier<Locale> {
         StorageKeys.preferredLanguage,
       );
       if (_userSelected) return;
-      if (locale != null) {
+      // A language this brand no longer offers leaves the default in place.
+      if (locale != null && Brand.offersLanguage(locale)) {
         state = L10n.localeFor(locale);
       }
     } catch (e) {
@@ -70,8 +71,7 @@ class LocaleNotifier extends StateNotifier<Locale> {
 
   /// Ensure locale is loaded before accessing state.
   /// Concurrent callers await the same in-flight initialization Future.
-  Future<void> ensureInitialized() async =>
-      _initFuture ??= _initializeLocale();
+  Future<void> ensureInitialized() async => _initFuture ??= _initializeLocale();
 
   Future<void> setLocale(Locale locale) async {
     final isSupported = L10n.all.any(
@@ -172,7 +172,8 @@ class ContentLanguageNotifier extends StateNotifier<String> {
         StorageKeys.contentLanguage,
       );
       if (_userSelected) return;
-      if (stored != null && stored.isNotEmpty) {
+      // As for the UI locale, a language this brand no longer offers is left.
+      if (stored != null && stored.isNotEmpty && Brand.offersLanguage(stored)) {
         state = stored;
         return;
       }
@@ -182,7 +183,9 @@ class ContentLanguageNotifier extends StateNotifier<String> {
         StorageKeys.preferredLanguage,
       );
       if (_userSelected) return;
-      if (legacyLocale != null && legacyLocale.isNotEmpty) {
+      if (legacyLocale != null &&
+          legacyLocale.isNotEmpty &&
+          Brand.offersLanguage(legacyLocale)) {
         state = legacyLocale;
       }
     } catch (_) {

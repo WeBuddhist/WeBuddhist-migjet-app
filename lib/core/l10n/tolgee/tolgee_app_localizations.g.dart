@@ -12158,4 +12158,48 @@ class TolgeeAppLocalizations extends AppLocalizations {
     'home_widget_open_app',
     () => _fallback.home_widget_open_app,
   );
+
+  @override
+  String get home_mode_choose => TolgeeBridge.get(
+    localeName,
+    'home_mode_choose',
+    () => _fallback.home_mode_choose,
+  );
+
+  @override
+  String get home_mode_simple => TolgeeBridge.get(
+    localeName,
+    'home_mode_simple',
+    () => _fallback.home_mode_simple,
+  );
+
+  @override
+  String get home_mode_normal => TolgeeBridge.get(
+    localeName,
+    'home_mode_normal',
+    () => _fallback.home_mode_normal,
+  );
+
+  @override
+  String simple_home_tibetan_day(String day) => TolgeeBridge.format(
+    localeName,
+    'simple_home_tibetan_day',
+    <String, Object>{'day': day},
+    () => _fallback.simple_home_tibetan_day(day),
+  );
+
+  @override
+  String simple_lesson_part(String number) => TolgeeBridge.format(
+    localeName,
+    'simple_lesson_part',
+    <String, Object>{'number': number},
+    () => _fallback.simple_lesson_part(number),
+  );
+
+  @override
+  String get simple_lesson_back_30 => TolgeeBridge.get(
+    localeName,
+    'simple_lesson_back_30',
+    () => _fallback.simple_lesson_back_30,
+  );
 }

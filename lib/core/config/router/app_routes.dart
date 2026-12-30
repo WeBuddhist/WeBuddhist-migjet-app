@@ -12,6 +12,9 @@ class AppRoutes {
   static const String splash = '/splash';
   static const String onboarding = '/onboarding';
   static const String login = '/login';
+  static const String chooseHome = '/choose-home';
+  static const String simpleHome = '/simple';
+  static String simplePrayer(String brickId) => '$simpleHome/$brickId';
   static const String getApp = '/get-app';
   static const String open = '/open';
 

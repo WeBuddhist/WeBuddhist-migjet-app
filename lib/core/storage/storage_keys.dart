@@ -134,6 +134,19 @@ class StorageKeys {
   /// First launch flag
   static const String firstLaunch = 'first_launch';
 
+  // ========== SIMPLE MODE ==========
+  /// `simple` when this phone opens the Simple Home
+  static const String homeMode = 'home_mode';
+
+  /// Letter size step (0-3) on the Simple prayer page
+  static const String simpleTextStep = 'simple_text_step';
+
+  /// The newest lesson as JSON, so Learn opens with no internet
+  static const String simpleLesson = 'simple_lesson';
+
+  /// Where each recording of that lesson was left, as JSON
+  static const String simpleLessonPlace = 'simple_lesson_place';
+
   // ========== NOTIFICATIONS ==========
   /// Daily reminder time
   static const String dailyReminderTime = 'daily_reminder_time';

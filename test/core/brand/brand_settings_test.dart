@@ -42,6 +42,10 @@ void main() {
     expect(Brand.offersLanguage(Brand.defaultLanguage), isTrue);
   });
 
+  test('a fresh install starts in the first language the brand lists', () {
+    expect(Brand.defaultLanguage, Brand.languagesSetting.split(',').first);
+  });
+
   test('WeBuddhist keeps its translated name, a community app its own', () {
     expect(
       Brand.displayName('translated'),

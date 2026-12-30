@@ -57,6 +57,11 @@ import 'package:flutter_pecha/features/plans/presentation/widgets/plan_track/pla
 import 'package:flutter_pecha/features/plans/presentation/plan_info.dart';
 import 'package:flutter_pecha/features/plans/presentation/widgets/plan_preview/plan_preview_details.dart';
 import 'package:flutter_pecha/features/practice/presentation/screens/edit_routine_screen.dart';
+import 'package:flutter_pecha/features/simple_mode/domain/home_mode.dart';
+import 'package:flutter_pecha/features/simple_mode/presentation/providers/simple_mode_providers.dart';
+import 'package:flutter_pecha/features/simple_mode/presentation/screens/choose_home_screen.dart';
+import 'package:flutter_pecha/features/simple_mode/presentation/screens/simple_home_screen.dart';
+import 'package:flutter_pecha/features/simple_mode/presentation/screens/simple_prayer_screen.dart';
 import 'package:flutter_pecha/features/practice/data/models/my_recitation_collection_models.dart';
 import 'package:flutter_pecha/features/practice/presentation/screens/my_recitation_collection_screen.dart';
 import 'package:flutter_pecha/features/practice/presentation/screens/bookmarks_screen.dart';
@@ -104,6 +109,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   // Re-evaluate redirect whenever auth state or the launch splash hold changes.
   final refresh = GoRouterRefreshStream(ref.read(authProvider.notifier).stream);
   ref.listen(splashHoldProvider, (_, __) => refresh.notifyListener());
+  if (Brand.featureSimple) {
+    ref.listen(homeModeProvider, (_, __) => refresh.notifyListener());
+  }
   ref.onDispose(refresh.dispose);
 
   // The screen the launch splash exits to fades in over it (Figma).
@@ -143,10 +151,30 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     // debounced background retry is kicked off here (never awaited).
     redirect: (context, state) {
       ref.read(authProvider.notifier).refreshOnboardingStatusIfNeeded();
+      final auth = ref.read(authProvider);
+      if (Brand.featureSimple &&
+          !auth.isLoading &&
+          !ref.read(splashHoldProvider)) {
+        final path = state.fullPath ?? AppRoutes.home;
+        final mode = ref.read(homeModeProvider);
+        final simple = simpleModeRedirect(
+          path: path,
+          mode: mode,
+          isSignedIn: auth.isLoggedIn || auth.isGuest,
+          opensSpaceLink: ref.read(pendingSpaceEntryProvider) != null,
+        );
+        if (simple.handled) {
+          final link = linkToKeep(path: path, uri: state.uri, mode: mode);
+          if (link != null) {
+            ref.read(pendingRouteProvider.notifier).state = link;
+          }
+          return simple.redirect;
+        }
+      }
       return RouteGuard.redirect(
         context,
         state,
-        ref.read(authProvider),
+        auth,
         getPendingRoute: () => ref.read(pendingRouteProvider),
         setPendingRoute:
             (route) => ref.read(pendingRouteProvider.notifier).state = route,
@@ -172,6 +200,33 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               },
             ),
       ),
+
+      if (Brand.featureSimple) ...[
+        GoRoute(
+          path: AppRoutes.chooseHome,
+          name: 'choose-home',
+          pageBuilder:
+              (context, state) =>
+                  splashExitPage(state, const ChooseHomeScreen()),
+        ),
+        GoRoute(
+          path: AppRoutes.simpleHome,
+          name: 'simple-home',
+          pageBuilder:
+              (context, state) =>
+                  splashExitPage(state, const SimpleHomeScreen()),
+          routes: [
+            GoRoute(
+              path: ':brickId',
+              name: 'simple-prayer',
+              builder:
+                  (context, state) => SimplePrayerScreen(
+                    brickId: state.pathParameters['brickId'] ?? '',
+                  ),
+            ),
+          ],
+        ),
+      ],
 
       // Defensive fallback for the Airbridge tracking URL if it is ever handed
       // to go_router after native Airbridge handling.

@@ -1,4 +1,4 @@
-# Placeholder app icon for a new brand: replace both images in icon/, then run
+# Sherab Migjet's logo. After changing an image in icon/, run
 #   dart run flutter_launcher_icons -f brand/<app>/flutter_launcher_icons.yaml
 flutter_launcher_icons:
   android: "launcher_icon"
@@ -9,5 +9,5 @@ flutter_launcher_icons:
     generate: false
   image_path: "brand/migjet/icon/app_icon.png"
   adaptive_icon_foreground: "brand/migjet/icon/app_icon_foreground.png"
-  adaptive_icon_background: "#E0E0E0"
+  adaptive_icon_background: "#FBF4E6"
   min_sdk_android: 21

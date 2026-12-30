@@ -1,0 +1,98 @@
+{
+  "page": {
+    "light": "#FBF4E6",
+    "dark": "#1E1712"
+  },
+  "ink": {
+    "light": "#2B1A05",
+    "dark": "#F8ECD8"
+  },
+  "accent": "#E3AE2B",
+  "notice": null,
+  "bricks": [
+    {
+      "id": "session",
+      "name": {
+        "bo": "བར་དོ་ཐོས་གྲོལ།",
+        "en": "Bardo Thodol"
+      },
+      "picture": "simple_session.png",
+      "background": "#2C5F4A",
+      "ink": "#FFFFFF",
+      "dates": [
+        "2026-12-30"
+      ],
+      "prayers": [
+        "bardo"
+      ]
+    },
+    {
+      "id": "daily",
+      "name": {
+        "bo": "ཉིན་རེའི་ཞལ་འདོན།",
+        "en": "Daily prayers"
+      },
+      "picture": "simple_daily.png",
+      "background": "#7E2030",
+      "ink": "#FFFFFF",
+      "prayers": [
+        "refuge",
+        "mani",
+        "tara"
+      ]
+    },
+    {
+      "id": "namgang",
+      "name": {
+        "bo": "གནམ་གང་ཞལ་འདོན།",
+        "en": "Namgang prayers"
+      },
+      "picture": "simple_namgang.png",
+      "background": "#B23A2A",
+      "ink": "#FFFFFF",
+      "lunarDay": 30,
+      "prayers": [
+        "tholshag",
+        "gongma",
+        "drukpa",
+        "potod",
+        "tsepakme",
+        "drikung",
+        "yigbrgya",
+        "gyalwa",
+        "dorsem",
+        "bdechen",
+        "namdrol",
+        "drodon"
+      ]
+    },
+    {
+      "id": "learn",
+      "name": {
+        "bo": "སློབ་སྦྱོང་།",
+        "en": "Learn"
+      },
+      "picture": "simple_learn.png",
+      "background": "#F2AC20",
+      "ink": "#2B1A05",
+      "prayers": [],
+      "lessons": {
+        "space": "4bfcfd8e-7520-476c-b7f7-e13bd680250b",
+        "language": "bo",
+        "application": "webuddhist"
+      }
+    },
+    {
+      "id": "kalop",
+      "name": {
+        "bo": "བཀའ་སློབ།",
+        "en": "Teachings"
+      },
+      "picture": "simple_kalop.png",
+      "background": "#1F62A6",
+      "ink": "#FFFFFF",
+      "prayers": [],
+      "hideOnSessionDays": true
+    }
+  ]
+}
