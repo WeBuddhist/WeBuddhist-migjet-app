@@ -59,7 +59,8 @@ class LocaleNotifier extends StateNotifier<Locale> {
         StorageKeys.preferredLanguage,
       );
       if (_userSelected) return;
-      if (locale != null) {
+      // A language this brand no longer offers leaves the default in place.
+      if (locale != null && Brand.offersLanguage(locale)) {
         state = L10n.localeFor(locale);
       }
     } catch (e) {
