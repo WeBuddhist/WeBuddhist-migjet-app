@@ -1,13 +1,18 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_pecha/core/constants/app_config.dart';
 import 'package:flutter_pecha/core/l10n/generated/app_localizations.dart';
 import 'package:flutter_pecha/core/theme/font_config.dart';
+import 'package:flutter_pecha/core/utils/local_storage_service.dart';
 import 'package:flutter_pecha/features/simple_mode/domain/simple_home.dart';
+import 'package:flutter_pecha/features/simple_mode/domain/simple_lesson.dart';
+import 'package:flutter_pecha/features/simple_mode/presentation/lesson_player.dart';
 import 'package:flutter_pecha/features/simple_mode/presentation/providers/simple_mode_providers.dart';
+import 'package:flutter_pecha/features/simple_mode/presentation/widgets/simple_controls.dart';
 import 'package:flutter_pecha/features/simple_mode/presentation/widgets/simple_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +21,10 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 /// All the prayers of one brick on one long page, set like a prayer book:
 /// each title in the middle, the words running on, yigchung small in the
 /// same line. Play moves the page slowly; there is no recording yet.
+///
+/// A brick with lessons shows the newest lesson's text the same way. There
+/// play is the teacher's voice, and the page stays where the elder puts it:
+/// nobody has marked which words are said when.
 class SimplePrayerScreen extends ConsumerStatefulWidget {
   const SimplePrayerScreen({super.key, required this.brickId});
 
@@ -45,6 +54,8 @@ class _SimplePrayerScreenState extends ConsumerState<SimplePrayerScreen>
   bool _isPlaying = false;
   bool _isTouched = false;
 
+  LessonPlayer? _lesson;
+
   @override
   void initState() {
     super.initState();
@@ -53,11 +64,52 @@ class _SimplePrayerScreenState extends ConsumerState<SimplePrayerScreen>
 
   @override
   void dispose() {
-    if (_isPlaying) _keepScreenOn(false);
+    if (_isPlaying || (_lesson?.isPlaying ?? false)) _keepScreenOn(false);
+    _lesson?.dispose();
     _ticker.dispose();
     _scroll.dispose();
     super.dispose();
   }
+
+  /// The player for [lesson]. A newer answer about the same recordings keeps
+  /// the one that is playing.
+  LessonPlayer _playerFor(SimpleLesson lesson) {
+    final current = _lesson;
+    if (current != null && _sameParts(current.lesson, lesson)) return current;
+    current?.dispose();
+    final repository = ref.read(simpleLessonRepositoryProvider);
+    var wasPlaying = false;
+    var hadFailed = false;
+    final player = LessonPlayer(
+      lesson: lesson,
+      voice: ref.read(lessonVoiceProvider)(),
+      storage: ref.read(localStorageServiceProvider),
+      // Web addresses run out after a while: ask for the newest one.
+      locate: (part) {
+        final parts =
+            ref.read(simpleLessonProvider).valueOrNull?.parts ?? const [];
+        return repository.locate(
+          parts.where((p) => p.id == part.id).firstOrNull ?? part,
+        );
+      },
+    );
+    player.addListener(() {
+      if (player.failed && !hadFailed) ref.invalidate(simpleLessonProvider);
+      hadFailed = player.failed;
+      if (player.isPlaying == wasPlaying) return;
+      wasPlaying = player.isPlaying;
+      _keepScreenOn(wasPlaying);
+    });
+    repository.download(lesson).ignore();
+    return _lesson = player;
+  }
+
+  static bool _sameParts(SimpleLesson a, SimpleLesson b) =>
+      a.id == b.id &&
+      listEquals(
+        [for (final part in a.parts) part.id],
+        [for (final part in b.parts) part.id],
+      );
 
   double get _textSize =>
       SimpleTextStepNotifier.sizes[ref.read(simpleTextStepProvider)];
@@ -175,6 +227,11 @@ class _SimplePrayerScreenState extends ConsumerState<SimplePrayerScreen>
     if (home == null || prayers == null || brick == null) {
       return const Scaffold();
     }
+    final lesson =
+        brick.lessons == null
+            ? null
+            : ref.watch(simpleLessonProvider).valueOrNull;
+    final player = lesson == null ? null : _playerFor(lesson);
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
     final ink = home.ink(brightness);
@@ -184,6 +241,7 @@ class _SimplePrayerScreenState extends ConsumerState<SimplePrayerScreen>
     final step = ref.watch(simpleTextStepProvider);
     final size = SimpleTextStepNotifier.sizes[step];
     final blocks = [
+      if (lesson != null) ..._blocks(lesson.prayer),
       for (final id in brick.prayers)
         if (prayers[id] case final prayer?) ..._blocks(prayer),
     ];
@@ -199,7 +257,7 @@ class _SimplePrayerScreenState extends ConsumerState<SimplePrayerScreen>
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: Row(
                 children: [
-                  _RoundButton(
+                  SimpleRoundButton(
                     label: l10n.back,
                     size: 60,
                     color: brick.background,
@@ -246,14 +304,29 @@ class _SimplePrayerScreenState extends ConsumerState<SimplePrayerScreen>
                 ),
               ),
             ),
-            _Controls(
-              brick: brick,
-              isPlaying: _isPlaying,
-              step: step,
-              ink: ink,
-              onPlay: () => _setPlaying(!_isPlaying),
-              onResize: _resize,
-            ),
+            if (player == null)
+              SimpleControls(
+                brick: brick,
+                isPlaying: _isPlaying,
+                step: step,
+                ink: ink,
+                onPlay: () => _setPlaying(!_isPlaying),
+                onResize: _resize,
+              )
+            else
+              ListenableBuilder(
+                listenable: player,
+                builder:
+                    (_, __) => SimpleControls(
+                      brick: brick,
+                      isPlaying: player.isPlaying,
+                      step: step,
+                      ink: ink,
+                      onPlay: player.toggle,
+                      onResize: _resize,
+                      lesson: player,
+                    ),
+              ),
           ],
         ),
       ),
@@ -324,112 +397,3 @@ class _Block {
 }
 
 enum _BlockKind { title, words, source }
-
-/// Smaller and larger letters, and play.
-class _Controls extends StatelessWidget {
-  const _Controls({
-    required this.brick,
-    required this.isPlaying,
-    required this.step,
-    required this.ink,
-    required this.onPlay,
-    required this.onResize,
-  });
-
-  final SimpleBrick brick;
-  final bool isPlaying;
-  final int step;
-  final Color ink;
-  final VoidCallback onPlay;
-  final ValueChanged<int> onResize;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-
-    Widget letter(String label, double size, int by, {required bool atEnd}) =>
-        _RoundButton(
-          label: label,
-          size: 72,
-          color: ink.withValues(alpha: 0.08),
-          onPressed: atEnd ? null : () => onResize(by),
-          child: Text(
-            'ཀ',
-            textScaler: TextScaler.noScaling,
-            style: TextStyle(
-              fontFamily: AppConfig.tibetanSystemFont,
-              fontSize: size,
-              fontWeight: FontWeight.w700,
-              height: AppFontConfig.tibetanCompactLineHeight,
-              leadingDistribution: AppFontConfig.tibetanLeadingDistribution,
-              color: ink.withValues(alpha: atEnd ? 0.3 : 1),
-            ),
-          ),
-        );
-
-    return ColoredBox(
-      color: brick.background.withValues(alpha: 0.12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            letter(l10n.reader_text_smaller, 21, -1, atEnd: step == 0),
-            _RoundButton(
-              label: isPlaying ? l10n.player_pause : l10n.player_play,
-              size: 88,
-              color: brick.background,
-              onPressed: onPlay,
-              child: Icon(
-                isPlaying ? Icons.pause : Icons.play_arrow,
-                size: 56,
-                color: brick.ink,
-              ),
-            ),
-            letter(
-              l10n.reader_text_larger,
-              42,
-              1,
-              atEnd: step == SimpleTextStepNotifier.sizes.length - 1,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _RoundButton extends StatelessWidget {
-  const _RoundButton({
-    required this.label,
-    required this.size,
-    required this.color,
-    required this.onPressed,
-    required this.child,
-  });
-
-  final String label;
-  final double size;
-  final Color color;
-  final VoidCallback? onPressed;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    button: true,
-    enabled: onPressed != null,
-    label: label,
-    excludeSemantics: true,
-    onTap: onPressed,
-    child: Material(
-      color: color,
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onPressed,
-        child: SizedBox.square(dimension: size, child: Center(child: child)),
-      ),
-    ),
-  );
-}

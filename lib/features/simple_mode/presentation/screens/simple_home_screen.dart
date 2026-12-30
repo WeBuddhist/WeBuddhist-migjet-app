@@ -43,7 +43,10 @@ class _SimpleHomeScreenState extends ConsumerState<SimpleHomeScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // A phone left on overnight wakes to the new day's bricks.
-    if (state == AppLifecycleState.resumed) ref.invalidate(simpleTodayProvider);
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(simpleTodayProvider);
+      ref.invalidate(simpleLessonProvider);
+    }
   }
 
   /// Below this the bricks get too small to press, so the page scrolls.
@@ -98,6 +101,7 @@ class _SimpleHomeScreenState extends ConsumerState<SimpleHomeScreen>
     final today = ref.watch(simpleTodayProvider);
     final calendar = ref.watch(tibetanCalendarServiceProvider);
     final bricks = home.bricksOn(today);
+    final lesson = ref.watch(simpleLessonProvider).valueOrNull;
     final across = bricks.length > 2 ? bricks.length - 2 : bricks.length;
 
     Widget tile(SimpleBrick brick, {required bool isWide}) {
@@ -106,6 +110,7 @@ class _SimpleHomeScreenState extends ConsumerState<SimpleHomeScreen>
         brick: brick,
         isWide: isWide,
         pageInk: ink,
+        lessonTitle: brick.lessons == null ? null : lesson?.title,
         nextDate:
             lunarDay == null ? null : nextLunarDay(calendar, lunarDay, today),
         onPressed: () => context.push(AppRoutes.simplePrayer(brick.id)),

@@ -6178,4 +6178,12 @@ class AppLocalizationsBo extends AppLocalizations {
   String simple_home_tibetan_day(String day) {
     return 'ཚེས་ $day';
   }
+
+  @override
+  String simple_lesson_part(String number) {
+    return 'ཆ་ཤས། $number';
+  }
+
+  @override
+  String get simple_lesson_back_30 => 'སྐར་ཆ་ ༣༠ ཕྱིར་ལོག';
 }

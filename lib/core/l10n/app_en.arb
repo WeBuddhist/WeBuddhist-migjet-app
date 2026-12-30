@@ -3601,5 +3601,18 @@
         "type": "String"
       }
     }
+  },
+  "simple_lesson_part": "Part {number}",
+  "@simple_lesson_part": {
+    "description": "Simple Home, a lesson: spoken name of the button for one of its recordings",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "simple_lesson_back_30": "Back 30 seconds",
+  "@simple_lesson_back_30": {
+    "description": "Simple Home, a lesson: spoken name of the button that goes back in the recording"
   }
 }

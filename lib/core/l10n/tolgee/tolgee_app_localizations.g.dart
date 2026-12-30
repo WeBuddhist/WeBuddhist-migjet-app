@@ -12187,4 +12187,19 @@ class TolgeeAppLocalizations extends AppLocalizations {
     <String, Object>{'day': day},
     () => _fallback.simple_home_tibetan_day(day),
   );
+
+  @override
+  String simple_lesson_part(String number) => TolgeeBridge.format(
+    localeName,
+    'simple_lesson_part',
+    <String, Object>{'number': number},
+    () => _fallback.simple_lesson_part(number),
+  );
+
+  @override
+  String get simple_lesson_back_30 => TolgeeBridge.get(
+    localeName,
+    'simple_lesson_back_30',
+    () => _fallback.simple_lesson_back_30,
+  );
 }

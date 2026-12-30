@@ -132,6 +132,7 @@ void main() {
           simpleHomeProvider.overrideWith((ref) => _home),
           simplePrayersProvider.overrideWith((ref) => _prayers),
           simpleTodayProvider.overrideWithValue(today ?? _usualDay),
+          simpleLessonProvider.overrideWith((ref) => const Stream.empty()),
         ],
         child: MaterialApp.router(
           routerConfig: router,

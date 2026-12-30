@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter_pecha/features/calendar/domain/tibetan_calendar_service.dart';
+import 'package:flutter_pecha/features/simple_mode/domain/simple_lesson.dart';
 
 /// What the Simple Home shows, read from the brand's `simple_home.json`.
 class SimpleHome {
@@ -81,6 +82,7 @@ class SimpleBrick {
     this.dates,
     this.lunarDay,
     this.hideOnSessionDays = false,
+    this.lessons,
   });
 
   factory SimpleBrick.fromJson(Map<String, dynamic> json) => SimpleBrick(
@@ -98,6 +100,10 @@ class SimpleBrick {
     },
     lunarDay: json['lunarDay'] as int?,
     hideOnSessionDays: json['hideOnSessionDays'] as bool? ?? false,
+    lessons: switch (json['lessons']) {
+      final Map<String, dynamic> lessons => LessonSource.fromJson(lessons),
+      _ => null,
+    },
   );
 
   final String id;
@@ -118,7 +124,11 @@ class SimpleBrick {
   final int? lunarDay;
   final bool hideOnSessionDays;
 
-  /// Shown but can't be pressed: it has nothing to open yet.
+  /// Set when it opens the newest lesson, not prayers.
+  final LessonSource? lessons;
+
+  /// Shown but can't be pressed: it has nothing to open yet. A brick with
+  /// [lessons] is ready once a lesson was found.
   bool get isComingSoon => prayers.isEmpty;
 
   bool isShownOn(DateTime today) => dates?.contains(_day(today)) ?? true;

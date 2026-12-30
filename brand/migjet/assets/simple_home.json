@@ -75,7 +75,11 @@
       "picture": "simple_learn.png",
       "background": "#F2AC20",
       "ink": "#2B1A05",
-      "prayers": []
+      "prayers": [],
+      "lessons": {
+        "tag": "migjet-lesson",
+        "language": "bo"
+      }
     },
     {
       "id": "kalop",

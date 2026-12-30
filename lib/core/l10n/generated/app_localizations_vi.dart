@@ -6132,4 +6132,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String simple_home_tibetan_day(String day) {
     return 'Day $day';
   }
+
+  @override
+  String simple_lesson_part(String number) {
+    return 'Part $number';
+  }
+
+  @override
+  String get simple_lesson_back_30 => 'Back 30 seconds';
 }

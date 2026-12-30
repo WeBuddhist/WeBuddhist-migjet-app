@@ -10596,6 +10596,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Day {day}'**
   String simple_home_tibetan_day(String day);
+
+  /// Simple Home, a lesson: spoken name of the button for one of its recordings
+  ///
+  /// In en, this message translates to:
+  /// **'Part {number}'**
+  String simple_lesson_part(String number);
+
+  /// Simple Home, a lesson: spoken name of the button that goes back in the recording
+  ///
+  /// In en, this message translates to:
+  /// **'Back 30 seconds'**
+  String get simple_lesson_back_30;
 }
 
 class _AppLocalizationsDelegate

@@ -14,6 +14,7 @@ class SimpleBrickTile extends StatelessWidget {
     required this.isWide,
     required this.pageInk,
     this.nextDate,
+    this.lessonTitle,
     this.onPressed,
   });
 
@@ -23,13 +24,17 @@ class SimpleBrickTile extends StatelessWidget {
   final bool isWide;
   final Color pageInk;
   final DateTime? nextDate;
+
+  /// The lesson it opens. Null: there is none yet.
+  final String? lessonTitle;
   final VoidCallback? onPressed;
 
   static const _radius = BorderRadius.all(Radius.circular(24));
 
   @override
   Widget build(BuildContext context) {
-    final soon = brick.isComingSoon;
+    final lesson = lessonTitle;
+    final soon = brick.isComingSoon && lesson == null;
     final ink = soon ? pageInk : brick.ink;
     final date = nextDate;
 
@@ -61,6 +66,15 @@ class SimpleBrickTile extends StatelessWidget {
                 ink,
                 weight: FontWeight.w500,
               ),
+            ),
+          ),
+        if (lesson != null)
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              lesson,
+              maxLines: 1,
+              style: simpleTextStyle('bo', 19, ink, weight: FontWeight.w500),
             ),
           ),
         if (date != null)
