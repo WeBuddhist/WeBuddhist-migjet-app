@@ -19,6 +19,9 @@ class JustAudioNoticeVoice implements NoticeVoice {
 
   @override
   Future<void> play(String url) async {
+    // After a voice ends the player still counts as playing, and play()
+    // would return at once.
+    await _player.stop();
     await _player.setUrl(url);
     await _player.play();
   }
@@ -54,6 +57,10 @@ class _SimpleNoticeBrickState extends State<SimpleNoticeBrick> {
   NoticeVoice? _voice;
   bool _isPlaying = false;
 
+  /// Counts presses, so an earlier play that ends late can't change the
+  /// button of a newer one.
+  int _press = 0;
+
   @override
   void dispose() {
     unawaited(_voice?.dispose());
@@ -62,6 +69,7 @@ class _SimpleNoticeBrickState extends State<SimpleNoticeBrick> {
 
   Future<void> _toggle() async {
     final voice = _voice ??= widget.createVoice();
+    final press = ++_press;
     if (_isPlaying) {
       setState(() => _isPlaying = false);
       await voice.stop();
@@ -73,7 +81,7 @@ class _SimpleNoticeBrickState extends State<SimpleNoticeBrick> {
     } catch (_) {
       // No internet or a broken file: the button goes back to play.
     }
-    if (mounted) setState(() => _isPlaying = false);
+    if (mounted && press == _press) setState(() => _isPlaying = false);
   }
 
   @override

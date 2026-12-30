@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_pecha/core/brand/brand.dart';
 import 'package:flutter_pecha/core/l10n/generated/app_localizations.dart';
 import 'package:flutter_pecha/core/localization/cupertino_localizations_bo.dart';
@@ -189,8 +190,18 @@ void main() {
     });
 
     test('Normal leaves the Simple pages to the usual guard', () {
-      expect(go(HomeMode.normal, '/choose-home'), '/home');
+      expect(go(HomeMode.normal, '/choose-home'), '/login');
+      expect(go(HomeMode.normal, '/choose-home', signedIn: true), '/home');
       expect(go(HomeMode.normal, '/login'), 'usual guard');
+    });
+
+    test('a link opened before the choice is kept for after login', () {
+      String? keep(HomeMode mode, String path) =>
+          linkToKeep(path: path, uri: Uri.parse(path), mode: mode);
+      expect(keep(HomeMode.unset, '/reader/1?a=b'), '/reader/1?a=b');
+      expect(keep(HomeMode.unset, '/home'), isNull);
+      expect(keep(HomeMode.unset, '/splash'), isNull);
+      expect(keep(HomeMode.simple, '/reader/1'), isNull);
     });
 
     test('a helper can choose again, signed in or not', () {
@@ -302,6 +313,84 @@ void main() {
       expect(position(tester).pixels, closeTo(moved, 2));
     });
 
+    testWidgets('coming back after a phone call does not jump ahead', (
+      tester,
+    ) async {
+      await pump(tester, '/simple/session', today: _sessionDay);
+      await tester.tap(find.byIcon(Icons.play_arrow));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(minutes: 5));
+      expect(position(tester).pixels, lessThan(5));
+    });
+
+    testWidgets('play keeps the same pace per line in large phone text', (
+      tester,
+    ) async {
+      Future<double> moved(double textScale) async {
+        await pump(
+          tester,
+          '/simple/session',
+          today: _sessionDay,
+          textScale: textScale,
+        );
+        await tester.tap(find.byIcon(Icons.play_arrow));
+        await tester.pump();
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        final pixels = position(tester).pixels;
+        await tester.pumpWidget(const SizedBox());
+        return pixels;
+      }
+
+      final usual = await moved(1);
+      expect(await moved(2), closeTo(usual * 2, 1));
+    });
+
+    /// The first letter shown at the top of the page, with the paragraph.
+    (String, int) wordsAtTop(WidgetTester tester) {
+      final page = tester.getRect(find.byType(CustomScrollView));
+      for (final element in find.byType(RichText).evaluate()) {
+        final box = element.renderObject! as RenderParagraph;
+        final rect = box.localToGlobal(Offset.zero) & box.size;
+        if (rect.top <= page.top && rect.bottom > page.top) {
+          final at = box.getPositionForOffset(Offset(0, page.top - rect.top));
+          return (box.text.toPlainText(), at.offset);
+        }
+      }
+      fail('no words at the top');
+    }
+
+    testWidgets('changing the letter size keeps the place', (tester) async {
+      await pump(tester, '/simple/session', today: _sessionDay);
+      for (var i = 0; i < 12; i++) {
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+        await tester.pump();
+      }
+      final (text, at) = wordsAtTop(tester);
+
+      for (final label in const [
+        'ཡི་གེ་ཆེ་རུ་གཏོང་།',
+        'ཡི་གེ་ཆེ་རུ་གཏོང་།',
+        'ཡི་གེ་ཆུང་དུ་གཏོང་།',
+      ]) {
+        await tester.tap(find.bySemanticsLabel(label));
+        await tester.pumpAndSettle();
+        final (newText, newAt) = wordsAtTop(tester);
+        expect(newText, text);
+        expect(newAt, closeTo(at, 90));
+      }
+
+      // The start can still be reached, and it is the title.
+      final top = position(tester);
+      for (var i = 0; i < 40 && top.pixels > top.minScrollExtent; i++) {
+        top.jumpTo(top.minScrollExtent);
+        await tester.pump();
+      }
+      expect(find.textContaining('༄༅། །བར་དོའི'), findsOneWidget);
+    });
+
     testWidgets('the letters grow, and the size is kept', (tester) async {
       await pump(tester, '/simple/daily');
       await tester.tap(find.bySemanticsLabel('ཡི་གེ་ཆེ་རུ་གཏོང་།'));
@@ -359,6 +448,15 @@ void main() {
       voice.end();
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+    });
+
+    testWidgets('quick presses leave the button right', (tester) async {
+      await pumpNotice(tester);
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.byType(SimpleNoticeBrick));
+      }
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.pause), findsOneWidget);
     });
 
     testWidgets('a second press stops it', (tester) async {
@@ -440,7 +538,11 @@ void main() {
     });
   });
 
-  test('WeBuddhist has Simple mode off', () {
-    expect(Brand.featureSimple, Brand.id == 'migjet');
-  }, skip: Brand.id != 'migjet' && Brand.id != 'webuddhist');
+  test(
+    'WeBuddhist has Simple mode off',
+    () {
+      expect(Brand.featureSimple, Brand.id == 'migjet');
+    },
+    skip: Brand.id != 'migjet' && Brand.id != 'webuddhist',
+  );
 }

@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_pecha/core/constants/app_config.dart';
 import 'package:flutter_pecha/core/l10n/generated/app_localizations.dart';
@@ -29,6 +32,14 @@ class _SimplePrayerScreenState extends ConsumerState<SimplePrayerScreen>
   static const double _lineHeight = AppFontConfig.tibetanContentLineHeight;
 
   final ScrollController _scroll = ScrollController();
+
+  /// The block at scroll offset 0. Blocks before it are laid out upwards, so
+  /// it can be found again after the letters change size.
+  int _anchor = 0;
+  static const _anchorSliver = ValueKey('anchor');
+  GlobalKey _before = GlobalKey();
+  GlobalKey _after = GlobalKey();
+
   late final Ticker _ticker;
   Duration _last = Duration.zero;
   bool _isPlaying = false;
@@ -52,7 +63,8 @@ class _SimplePrayerScreenState extends ConsumerState<SimplePrayerScreen>
       SimpleTextStepNotifier.sizes[ref.read(simpleTextStepProvider)];
 
   void _tick(Duration elapsed) {
-    final seconds = (elapsed - _last).inMicroseconds / 1e6;
+    // The first frame after a phone call would count the whole call.
+    final seconds = math.min((elapsed - _last).inMicroseconds / 1e6, 0.1);
     _last = elapsed;
     if (_isTouched || !_scroll.hasClients) return;
     final position = _scroll.position;
@@ -60,9 +72,10 @@ class _SimplePrayerScreenState extends ConsumerState<SimplePrayerScreen>
       _setPlaying(false);
       return;
     }
-    final speed = _textSize * _lineHeight / _secondsPerLine;
+    final size = MediaQuery.textScalerOf(context).scale(_textSize);
+    final speed = size * _lineHeight / _secondsPerLine;
     _scroll.jumpTo(
-      (position.pixels + speed * seconds).clamp(0, position.maxScrollExtent),
+      math.min(position.pixels + speed * seconds, position.maxScrollExtent),
     );
   }
 
@@ -76,10 +89,77 @@ class _SimplePrayerScreenState extends ConsumerState<SimplePrayerScreen>
     }
     final position = _scroll.hasClients ? _scroll.position : null;
     if (position != null && position.pixels >= position.maxScrollExtent) {
-      _scroll.jumpTo(0);
+      _moveAnchor(0, 0);
     }
     _last = Duration.zero;
     _ticker.start();
+  }
+
+  /// Puts [block] at offset 0 and the page at [offset] below its top.
+  void _moveAnchor(int block, double offset) {
+    setState(() {
+      _anchor = block;
+      _before = GlobalKey();
+      _after = GlobalKey();
+    });
+    _scroll.position.correctPixels(offset);
+  }
+
+  RenderSliverList? _list(GlobalKey key) =>
+      key.currentContext?.findRenderObject() as RenderSliverList?;
+
+  /// The block at the top of the page, and how far into it the page is, from
+  /// 0 to 1.
+  ({int block, double part, double height})? _place() {
+    final pixels = _scroll.position.pixels;
+    for (final (list, isBefore) in [
+      (_list(_before), true),
+      (_list(_after), false),
+    ]) {
+      for (
+        var child = list?.firstChild;
+        child != null;
+        child = list.childAfter(child)
+      ) {
+        final height = child.size.height;
+        final index = list!.indexOf(child);
+        final offset = list.childScrollOffset(child)!;
+        final top = isBefore ? -offset - height : offset;
+        if (height > 0 && top <= pixels && pixels < top + height) {
+          return (
+            block: isBefore ? _anchor - 1 - index : _anchor + index,
+            part: (pixels - top) / height,
+            height: height,
+          );
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Changes the letter size and keeps the same words at the top.
+  void _resize(int by) {
+    final before = _textSize;
+    final place = _scroll.hasClients ? _place() : null;
+    ref.read(simpleTextStepProvider.notifier).change(by);
+    if (place == null) return;
+    // Larger letters make taller lines and more of them. This is close; the
+    // next frame knows the real height.
+    final growth = math.pow(_textSize / before, 2);
+    _moveAnchor(place.block, place.part * place.height * growth);
+    final list = _after;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || list != _after) return;
+      final sliver = _list(list);
+      final block = sliver?.firstChild;
+      if (block == null || sliver!.indexOf(block) != 0) return;
+      _scroll.jumpTo(
+        math.min(
+          place.part * block.size.height,
+          _scroll.position.maxScrollExtent,
+        ),
+      );
+    });
   }
 
   static void _keepScreenOn(bool on) {
@@ -107,6 +187,8 @@ class _SimplePrayerScreenState extends ConsumerState<SimplePrayerScreen>
       for (final id in brick.prayers)
         if (prayers[id] case final prayer?) ..._blocks(prayer),
     ];
+
+    Widget block(int i) => blocks[i].build(size, ink: ink, heading: heading);
 
     return Scaffold(
       backgroundColor: home.page(brightness),
@@ -139,13 +221,28 @@ class _SimplePrayerScreenState extends ConsumerState<SimplePrayerScreen>
                 onPointerDown: (_) => _isTouched = true,
                 onPointerUp: (_) => _isTouched = false,
                 onPointerCancel: (_) => _isTouched = false,
-                child: ListView.builder(
+                child: CustomScrollView(
                   controller: _scroll,
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 64),
-                  itemCount: blocks.length,
-                  itemBuilder:
-                      (context, i) =>
-                          blocks[i].build(size, ink: ink, heading: heading),
+                  center: _anchorSliver,
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      sliver: SliverList.builder(
+                        key: _before,
+                        itemCount: _anchor,
+                        itemBuilder: (_, i) => block(_anchor - 1 - i),
+                      ),
+                    ),
+                    SliverPadding(
+                      key: _anchorSliver,
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 64),
+                      sliver: SliverList.builder(
+                        key: _after,
+                        itemCount: blocks.length - _anchor,
+                        itemBuilder: (_, i) => block(_anchor + i),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -155,6 +252,7 @@ class _SimplePrayerScreenState extends ConsumerState<SimplePrayerScreen>
               step: step,
               ink: ink,
               onPlay: () => _setPlaying(!_isPlaying),
+              onResize: _resize,
             ),
           ],
         ),
@@ -228,13 +326,14 @@ class _Block {
 enum _BlockKind { title, words, source }
 
 /// Smaller and larger letters, and play.
-class _Controls extends ConsumerWidget {
+class _Controls extends StatelessWidget {
   const _Controls({
     required this.brick,
     required this.isPlaying,
     required this.step,
     required this.ink,
     required this.onPlay,
+    required this.onResize,
   });
 
   final SimpleBrick brick;
@@ -242,18 +341,18 @@ class _Controls extends ConsumerWidget {
   final int step;
   final Color ink;
   final VoidCallback onPlay;
+  final ValueChanged<int> onResize;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final notifier = ref.read(simpleTextStepProvider.notifier);
 
     Widget letter(String label, double size, int by, {required bool atEnd}) =>
         _RoundButton(
           label: label,
           size: 72,
           color: ink.withValues(alpha: 0.08),
-          onPressed: atEnd ? null : () => notifier.change(by),
+          onPressed: atEnd ? null : () => onResize(by),
           child: Text(
             'ཀ',
             textScaler: TextScaler.noScaling,

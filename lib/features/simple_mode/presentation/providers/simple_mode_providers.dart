@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_pecha/core/brand/brand.dart';
 import 'package:flutter_pecha/core/storage/storage_keys.dart';
@@ -63,8 +65,15 @@ final simplePrayersProvider = FutureProvider<Map<String, SimplePrayer>>(
   (ref) => ref.watch(_sourceProvider).loadPrayers(),
 );
 
-/// Today. Refreshed when the app comes back to the front.
-final simpleTodayProvider = Provider<DateTime>((ref) => DateTime.now());
+/// Today. Read again at midnight, when the Simple Home opens, and when the app
+/// comes back to the front.
+final simpleTodayProvider = Provider.autoDispose<DateTime>((ref) {
+  final now = DateTime.now();
+  final midnight = DateTime(now.year, now.month, now.day + 1);
+  final timer = Timer(midnight.difference(now), ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+  return now;
+});
 
 /// Letter size on the prayer page, as a step. Kept for the next prayer.
 final simpleTextStepProvider =
