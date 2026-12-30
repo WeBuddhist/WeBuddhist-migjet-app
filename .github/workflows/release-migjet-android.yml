@@ -27,6 +27,12 @@ on:
         type: choice
         options: [staging, dev, prod]
         default: staging
+      release_status:
+        description: draft = you press Publish in Play Console. Use it until the app itself is no longer a draft there
+        required: true
+        type: choice
+        default: draft
+        options: [draft, completed]
       upload_to_store:
         description: Upload to Google Play (off = only build the AAB)
         type: boolean
@@ -165,6 +171,6 @@ jobs:
           packageName: ${{ env.PACKAGE_NAME }}
           releaseFiles: build/app/outputs/bundle/${{ env.FLAVOR }}Release/*.aab
           track: ${{ inputs.track }}
-          status: completed
+          status: ${{ inputs.release_status }}
           mappingFile: build/app/outputs/mapping/${{ env.FLAVOR }}Release/mapping.txt
           whatsNewDirectory: ${{ env.WHATSNEW_DIR }}
