@@ -4,7 +4,7 @@
   "BRAND_PACKAGE_NAME": "org.pecha.migjet",
   "BRAND_WORDMARK_FIRST": "Migjet",
   "BRAND_WORDMARK_SECOND": "",
-  "BRAND_LOGO_ASSET": "",
+  "BRAND_LOGO_ASSET": "brand/migjet/assets/logo.png",
   "BRAND_LANGUAGES": "bo,en",
   "BRAND_COLOR_PRIMARY": "0xFF4A6FA5",
   "BRAND_COLOR_PRIMARY_LIGHT": "0xFF6E8CB7",
