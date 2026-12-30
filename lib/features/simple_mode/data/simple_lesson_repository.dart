@@ -14,7 +14,7 @@ import 'package:flutter_pecha/features/simple_mode/domain/simple_lesson.dart';
 /// The newest lesson, kept on the phone so it opens with no internet.
 ///
 /// [api] sends the app's ID, so the server answers only with plans of spaces
-/// shown in this app.
+/// shown in this app, unless [LessonSource.application] names another.
 class SimpleLessonRepository {
   SimpleLessonRepository({
     required this.api,
@@ -46,19 +46,22 @@ class SimpleLessonRepository {
   /// Asks the server, and saves the answer. Null when no lesson is published,
   /// so one that was taken back leaves the phone too. Throws with no internet.
   Future<SimpleLesson?> fetch(LessonSource source) async {
-    final plans = await _get(ApiConfig.plansPath, {
+    final plans = await _get(source, ApiConfig.plansPath, {
       'language': source.language,
       'limit': 50,
     });
-    // Picked here: the server's own tag filter answers with an error.
+    // Picked here: the server's own space filter answers with an error.
     final newestFirst = [
       for (final plan in (plans['plans'] as List).cast<Map<String, dynamic>>())
-        if (_hasTag(plan, source.tag)) plan,
+        if (plan['group_id'] == source.space) plan,
     ]..sort((a, b) => _started(b).compareTo(_started(a)));
 
     SimpleLesson? lesson;
     for (final plan in newestFirst) {
-      final day = await _get('${ApiConfig.plansPath}/${plan['id']}/days/1');
+      final day = await _get(
+        source,
+        '${ApiConfig.plansPath}/${plan['id']}/days/1',
+      );
       lesson = SimpleLesson.fromPlanDay(plan, day);
       if (lesson != null) break;
     }
@@ -71,16 +74,12 @@ class SimpleLessonRepository {
     return lesson;
   }
 
-  static bool _hasTag(Map<String, dynamic> plan, String tag) =>
-      (plan['tags'] as List? ?? const []).whereType<Map<String, dynamic>>().any(
-        (t) => t['name']?.toString().trim().toLowerCase() == tag,
-      );
-
   static DateTime _started(Map<String, dynamic> plan) =>
       DateTime.tryParse(plan['start_date']?.toString() ?? '')?.toUtc() ??
       DateTime.utc(0);
 
   Future<Map<String, dynamic>> _get(
+    LessonSource source,
     String path, [
     Map<String, dynamic>? query,
   ]) async {
@@ -88,6 +87,7 @@ class SimpleLessonRepository {
       path,
       queryParameters: query,
       options: Options(
+        headers: {if (source.application case final app?) 'X-Application': app},
         extra: {'no_cache': true, AuthInterceptor.anonymousKey: true},
       ),
     );

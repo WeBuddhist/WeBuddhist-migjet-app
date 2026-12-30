@@ -77,8 +77,9 @@
       "ink": "#2B1A05",
       "prayers": [],
       "lessons": {
-        "tag": "migjet-lesson",
-        "language": "bo"
+        "space": "4bfcfd8e-7520-476c-b7f7-e13bd680250b",
+        "language": "bo",
+        "application": "webuddhist"
       }
     },
     {

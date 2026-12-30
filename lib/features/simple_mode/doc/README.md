@@ -20,7 +20,7 @@ Everything a brand decides is in `brand/<app-id>/assets/`, not in the code:
 
 - `dates`: the brick shows only on these days, for an in-person session. Bricks with `hideOnSessionDays` make room for it.
 - `lunarDay`: shows the next date with this day of the Tibetan month.
-- `lessons`: `{"tag": …, "language": …}` makes the brick open the newest lesson. A lesson is a published plan with that tag, in a space linked to this app: the server hides other apps' spaces by the `X-Application` header. Its first TEXT subtask on day 1 is the prayer, and that subtask's audios are the parts. The newest is the one with the latest start date. With none, the brick says "coming soon".
+- `lessons`: `{"space": …, "language": …, "application": …}` makes the brick open the newest lesson. A lesson is a published plan of that space whose day 1 has a TEXT subtask with recordings: the text is the prayer, its audios are the parts. The newest is the one with the latest start date. With none, the brick says "coming soon". `application` is only for a space that isn't linked to this app yet: the request is then sent as that app's. Leave it out once the space is linked, so its plans can't be found in WeBuddhist.
 - `notice`: `{"text": {…}, "audioUrl": "https://…"}` adds the notification brick, which only plays its voice. `null` hides it. The admin page will set it later.
 
 ## How it is built

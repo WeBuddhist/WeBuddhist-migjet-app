@@ -105,7 +105,7 @@ class _Server implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-const _source = LessonSource(tag: 'migjet-lesson', language: 'bo');
+const _source = LessonSource(space: 'ours', language: 'bo');
 
 Map<String, dynamic> _audio(String id, int order, {int? ms = 60000}) => {
   'id': id,
@@ -176,9 +176,6 @@ void main() {
           folder: () async => folder,
         );
 
-    const tag = [
-      {'id': '1', 'name': 'Migjet-Lesson'},
-    ];
     Object? plans(RequestOptions request) =>
         request.path == '/plans'
             ? {
@@ -187,31 +184,46 @@ void main() {
                   'id': 'old',
                   'title': 'old',
                   'start_date': '2026-12-01',
-                  'tags': tag,
+                  'group_id': 'ours',
                 },
-                {'id': 'undated', 'title': 'undated', 'tags': tag},
+                {'id': 'undated', 'title': 'undated', 'group_id': 'ours'},
                 {
                   'id': 'new',
                   'title': 'new',
                   'start_date': '2026-12-29',
-                  'tags': tag,
+                  'group_id': 'ours',
                 },
                 {
                   'id': 'other',
                   'title': 'not a lesson',
                   'start_date': '2026-12-30',
-                  'tags': <Object>[],
+                  'group_id': 'another',
                 },
               ],
             }
             : _day([_audio('a', 0)]);
 
-    test('asks as Migjet, and takes the newest plan with the tag', () async {
+    test('asks as Migjet, and takes the newest plan of the space', () async {
       final api = _Server(plans);
       final lesson = await repository(api).fetch(_source);
       expect(lesson!.id, 'new');
       expect(api.requests.first.headers['X-Application'], 'migjet');
       expect(api.requests.first.queryParameters['language'], 'bo');
+    });
+
+    test('can ask as another app while the space is only there', () async {
+      final api = _Server(plans);
+      await repository(api).fetch(
+        const LessonSource(
+          space: 'ours',
+          language: 'bo',
+          application: 'webuddhist',
+        ),
+      );
+      expect(
+        {for (final r in api.requests) r.headers['X-Application']},
+        {'webuddhist'},
+      );
     });
 
     test('is saved for no internet, and leaves when taken back', () async {

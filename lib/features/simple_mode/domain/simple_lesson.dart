@@ -1,18 +1,28 @@
 import 'package:flutter_pecha/features/plans/data/models/plan_subtask_audio.dart';
 import 'package:flutter_pecha/features/simple_mode/domain/simple_home.dart';
 
-/// Where a brick finds its lesson: a published plan with this tag, in a space
-/// that is shown in this app.
+/// Where a brick finds its lesson: a published plan of [space] with a text and
+/// recordings.
 class LessonSource {
-  const LessonSource({required this.tag, required this.language});
+  const LessonSource({
+    required this.space,
+    required this.language,
+    this.application,
+  });
 
   factory LessonSource.fromJson(Map<String, dynamic> json) => LessonSource(
-    tag: json['tag'] as String,
+    space: json['space'] as String,
     language: json['language'] as String,
+    application: json['application'] as String?,
   );
 
-  final String tag;
+  /// The space's ID.
+  final String space;
   final String language;
+
+  /// The app to ask as, while the space is not linked to this one. Null: this
+  /// app.
+  final String? application;
 }
 
 /// A class to hear again: its prayer, and the teacher's recordings in order.
