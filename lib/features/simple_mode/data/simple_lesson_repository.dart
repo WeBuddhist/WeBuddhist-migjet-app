@@ -33,6 +33,13 @@ class SimpleLessonRepository {
 
   static final _logger = AppLogger('SimpleLesson');
 
+  /// The most the server gives at once.
+  static const _pageSize = 50;
+
+  /// Downloads under way, by file name. Two of the same file would write over
+  /// each other.
+  final _downloads = <String, Future<void>>{};
+
   Future<SimpleLesson?> saved() async {
     try {
       final json = await storage.get<String>(StorageKeys.simpleLesson);
@@ -46,22 +53,34 @@ class SimpleLessonRepository {
   /// Asks the server, and saves the answer. Null when no lesson is published,
   /// so one that was taken back leaves the phone too. Throws with no internet.
   Future<SimpleLesson?> fetch(LessonSource source) async {
-    final plans = await _get(source, ApiConfig.plansPath, {
-      'language': source.language,
-      'limit': 50,
-    });
+    // Every page: they come by title, so the newest can be on the last one.
+    final plans = <Map<String, dynamic>>[];
+    for (var isLast = false; !isLast;) {
+      final page = await _get(source, ApiConfig.plansPath, {
+        'language': source.language,
+        'limit': _pageSize,
+        'skip': plans.length,
+      });
+      final found = (page['plans'] as List).cast<Map<String, dynamic>>();
+      plans.addAll(found);
+      isLast = found.length < _pageSize;
+    }
     // Picked here: the server's own space filter answers with an error.
     final newestFirst = [
-      for (final plan in (plans['plans'] as List).cast<Map<String, dynamic>>())
+      for (final plan in plans)
         if (plan['group_id'] == source.space) plan,
     ]..sort((a, b) => _started(b).compareTo(_started(a)));
 
     SimpleLesson? lesson;
     for (final plan in newestFirst) {
-      final day = await _get(
-        source,
-        '${ApiConfig.plansPath}/${plan['id']}/days/1',
-      );
+      final Map<String, dynamic> day;
+      try {
+        day = await _get(source, '${ApiConfig.plansPath}/${plan['id']}/days/1');
+      } on DioException catch (e) {
+        // A plan with no days yet must not hide the lessons before it.
+        if (e.response?.statusCode == 404) continue;
+        rethrow;
+      }
       lesson = SimpleLesson.fromPlanDay(plan, day);
       if (lesson != null) break;
     }
@@ -104,15 +123,23 @@ class SimpleLessonRepository {
   /// next time the lesson opens.
   Future<void> download(SimpleLesson lesson) async {
     for (final part in lesson.parts) {
+      final name = _name(part);
+      await (_downloads[name] ??= _download(part).whenComplete(() {
+        // Not returned: it would wait for itself.
+        _downloads.remove(name);
+      }));
+    }
+  }
+
+  Future<void> _download(PlanSubtaskAudio part) async {
+    try {
       final file = await _file(part);
-      if (await file.exists()) continue;
+      if (await file.exists()) return;
       final unfinished = File('${file.path}.part');
-      try {
-        await files.download(part.audioUrl, unfinished.path);
-        await unfinished.rename(file.path);
-      } catch (e) {
-        _logger.warning('A recording was not saved: ${e.runtimeType}');
-      }
+      await files.download(part.audioUrl, unfinished.path);
+      await unfinished.rename(file.path);
+    } catch (e) {
+      _logger.warning('A recording was not saved: ${e.runtimeType}');
     }
   }
 

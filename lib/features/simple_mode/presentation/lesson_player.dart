@@ -16,6 +16,9 @@ abstract class LessonVoice {
   Stream<bool> get playing;
   Stream<void> get ended;
 
+  /// It broke off, such as when the internet went away.
+  Stream<void> get broken;
+
   /// Its length, when the file says so.
   Future<Duration?> load(Uri recording, Duration at);
   Future<void> play();
@@ -36,6 +39,14 @@ class JustAudioLessonVoice implements LessonVoice {
   @override
   Stream<void> get ended => _player.processingStateStream.where(
     (state) => state == ProcessingState.completed,
+  );
+
+  @override
+  Stream<void> get broken => _player.playbackEventStream.transform(
+    StreamTransformer.fromHandlers(
+      handleData: (_, _) {},
+      handleError: (_, _, sink) => sink.add(null),
+    ),
   );
 
   @override
@@ -73,6 +84,7 @@ class LessonPlayer extends ChangeNotifier {
       voice.position.listen(_onPosition),
       voice.playing.listen(_onPlaying),
       voice.ended.listen((_) => _onEnded()),
+      voice.broken.listen((_) => _onBroken()),
     ];
     _restored = _restore();
   }
@@ -86,6 +98,10 @@ class LessonPlayer extends ChangeNotifier {
 
   final List<Duration> _heard;
   final List<Duration> _lengths;
+
+  /// Parts heard to the end. Not told from the lengths: the server's and the
+  /// file's can differ a little.
+  final Set<int> _done = {};
   late final List<StreamSubscription<void>> _listening;
   late final Future<void> _restored;
 
@@ -105,12 +121,13 @@ class LessonPlayer extends ChangeNotifier {
   /// The last press couldn't play: no internet, and not on the phone yet.
   bool get failed => _failed;
 
-  bool isHeard(int i) =>
-      _lengths[i] > Duration.zero && _heard[i] >= _lengths[i];
+  bool isHeard(int i) => _done.contains(i);
 
   /// How much of part [i] was heard, 0 to 1.
   double share(int i) =>
-      _lengths[i] == Duration.zero
+      isHeard(i)
+          ? 1
+          : _lengths[i] == Duration.zero
           ? 0
           : (_heard[i].inMilliseconds / _lengths[i].inMilliseconds).clamp(0, 1);
 
@@ -140,7 +157,7 @@ class LessonPlayer extends ChangeNotifier {
     if (goOn) {
       await _play();
     } else {
-      if (isHeard(i)) _heard[i] = Duration.zero;
+      _startAgainIfHeard(i);
       _loaded = null;
       _failed = false;
       _tell();
@@ -152,6 +169,7 @@ class LessonPlayer extends ChangeNotifier {
     await _restored;
     final to = _heard[_part] - jump;
     _heard[_part] = to.isNegative ? Duration.zero : to;
+    _done.remove(_part);
     _tell();
     if (_loaded == _part) await voice.seek(_heard[_part]);
     await _save();
@@ -160,22 +178,21 @@ class LessonPlayer extends ChangeNotifier {
   Future<void> _play() async {
     final load = ++_load;
     final i = _part;
-    if (isHeard(i)) {
-      _heard[i] = Duration.zero;
-      _loaded = null;
-    }
+    _startAgainIfHeard(i);
     _isPlaying = true;
     _failed = false;
     _tell();
     try {
       if (_loaded != i) {
         _loaded = null;
-        final length = await voice.load(
-          await locate(lesson.parts[i]),
-          _heard[i],
-        );
+        final recording = await locate(lesson.parts[i]);
+        final at = _heard[i];
+        final length = await voice.load(recording, at);
         if (load != _load || _isDisposed) return;
         if (length != null) _lengths[i] = length;
+        // Back was pressed while it loaded.
+        if (_heard[i] != at) await voice.seek(_heard[i]);
+        if (load != _load || _isDisposed) return;
         _loaded = i;
       }
       await voice.play();
@@ -185,6 +202,24 @@ class LessonPlayer extends ChangeNotifier {
       _failed = true;
       _tell();
     }
+  }
+
+  void _startAgainIfHeard(int i) {
+    if (!_done.remove(i)) return;
+    _heard[i] = Duration.zero;
+    _loaded = null;
+  }
+
+  Future<void> _onBroken() async {
+    // While a part loads, load itself says that it failed.
+    if (_loaded != _part) return;
+    _loaded = null;
+    _load++;
+    _isPlaying = false;
+    _failed = true;
+    _tell();
+    await voice.pause();
+    await _save();
   }
 
   void _onPosition(Duration position) {
@@ -206,6 +241,7 @@ class LessonPlayer extends ChangeNotifier {
     if (_loaded != _part) return;
     if (_lengths[_part] == Duration.zero) _lengths[_part] = _heard[_part];
     _heard[_part] = _lengths[_part];
+    _done.add(_part);
     _loaded = null;
     if (_part < _lengths.length - 1) {
       _part++;
@@ -231,8 +267,10 @@ class LessonPlayer extends ChangeNotifier {
       final place = jsonDecode(json) as Map<String, dynamic>;
       if (place['lesson'] != lesson.id) return;
       final heard = place['heard'] as Map<String, dynamic>;
+      final done = place['done'] as List? ?? const [];
       for (final (i, part) in lesson.parts.indexed) {
         _heard[i] = Duration(milliseconds: heard[part.id] as int? ?? 0);
+        if (done.contains(part.id)) _done.add(i);
         if (part.id == place['part']) _part = i;
       }
       _tell();
@@ -252,6 +290,7 @@ class LessonPlayer extends ChangeNotifier {
           for (final (i, part) in lesson.parts.indexed)
             part.id: _heard[i].inMilliseconds,
         },
+        'done': [for (final i in _done) lesson.parts[i].id],
       }),
     );
   }

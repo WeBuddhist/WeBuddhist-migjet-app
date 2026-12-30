@@ -46,6 +46,8 @@ class _FakeVoice implements LessonVoice {
   final positions = StreamController<Duration>.broadcast(sync: true);
   final states = StreamController<bool>.broadcast(sync: true);
   final ends = StreamController<void>.broadcast(sync: true);
+  final breaks = StreamController<void>.broadcast(sync: true);
+  Completer<void>? loading;
   final loads = <(Uri, Duration)>[];
   final seeks = <Duration>[];
   bool isBroken = false;
@@ -56,11 +58,14 @@ class _FakeVoice implements LessonVoice {
   Stream<bool> get playing => states.stream;
   @override
   Stream<void> get ended => ends.stream;
+  @override
+  Stream<void> get broken => breaks.stream;
 
   @override
   Future<Duration?> load(Uri recording, Duration at) async {
     if (isBroken) throw const SocketException('no internet');
     loads.add((recording, at));
+    await loading?.future;
     return null;
   }
 
@@ -226,6 +231,48 @@ void main() {
       );
     });
 
+    test('looks on every page of plans', () async {
+      Object? answer(RequestOptions request) {
+        if (request.path != '/plans') return _day([_audio('a', 0)]);
+        final skip = request.queryParameters['skip'] as int;
+        return {
+          'plans': [
+            for (var i = skip; i < 51 && i < skip + 50; i++)
+              {'id': '$i', 'title': '$i', 'group_id': i == 50 ? 'ours' : 'x'},
+          ],
+        };
+      }
+
+      expect((await repository(_Server(answer)).fetch(_source))!.id, '50');
+    });
+
+    test('a plan with no days does not hide the lesson before it', () async {
+      final lessons = repository(
+        _Server(
+          (request) =>
+              request.path == '/plans/new/days/1'
+                  ? throw DioException.badResponse(
+                    statusCode: 404,
+                    requestOptions: request,
+                    response: Response(
+                      requestOptions: request,
+                      statusCode: 404,
+                    ),
+                  )
+                  : plans(request),
+        ),
+      );
+      expect((await lessons.fetch(_source))!.id, 'old');
+    });
+
+    test('opening the lesson twice downloads each recording once', () async {
+      final files = _Server((_) => 'sound');
+      final lessons = repository(_Server(plans), files);
+      await Future.wait([lessons.download(_lesson), lessons.download(_lesson)]);
+      expect(files.requests, hasLength(3));
+      expect((await lessons.locate(_lesson.parts.last)).scheme, 'file');
+    });
+
     test('is saved for no internet, and leaves when taken back', () async {
       await repository(_Server(plans)).fetch(_source);
       final offline = repository(_Server((_) => null));
@@ -355,6 +402,60 @@ void main() {
       p.dispose();
     });
 
+    test('says so when it breaks off, and play goes on from there', () async {
+      final p = player();
+      await p.toggle();
+      voice.positions.add(const Duration(seconds: 12));
+      voice.breaks.add(null);
+      await pumpEventQueue();
+      expect((p.isPlaying, p.failed), (false, true));
+      await p.toggle();
+      expect((p.isPlaying, p.failed), (true, false));
+      expect(voice.loads.last.$2, const Duration(seconds: 12));
+      p.dispose();
+    });
+
+    test('a finished part keeps its tick, whatever its length', () async {
+      final first = player();
+      await first.toggle();
+      voice.ends.add(null);
+      await pumpEventQueue();
+      first.dispose();
+      await pumpEventQueue();
+      final saved =
+          jsonDecode(storage.values[StorageKeys.simpleLessonPlace]! as String)
+              as Map<String, dynamic>;
+      (saved['heard'] as Map<String, dynamic>)['a'] = 59900;
+      storage.values[StorageKeys.simpleLessonPlace] = jsonEncode(saved);
+
+      voice = _FakeVoice();
+      final second = player();
+      await second.open(0);
+      expect(second.isHeard(0), isFalse);
+      await second.toggle();
+      expect(voice.loads.single.$2, Duration.zero);
+      second.dispose();
+    });
+
+    test('back is kept when pressed while a part loads', () async {
+      final first = player();
+      await first.toggle();
+      voice.positions.add(const Duration(seconds: 50));
+      await first.toggle();
+      first.dispose();
+      await pumpEventQueue();
+
+      voice = _FakeVoice()..loading = Completer<void>();
+      final second = player();
+      unawaited(second.toggle());
+      await pumpEventQueue();
+      await second.back();
+      voice.loading!.complete();
+      await pumpEventQueue();
+      expect(voice.seeks, [const Duration(seconds: 20)]);
+      second.dispose();
+    });
+
     test('another lesson starts from its beginning', () async {
       storage.values[StorageKeys.simpleLessonPlace] = jsonEncode({
         'lesson': 'other',
@@ -383,6 +484,7 @@ void main() {
       String language = 'bo',
       Size size = const Size(390, 844),
       double textScale = 1,
+      Stream<SimpleLesson?>? lessons,
     }) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -415,7 +517,9 @@ void main() {
             simpleHomeProvider.overrideWith((ref) => home),
             simplePrayersProvider.overrideWith((ref) => const {}),
             simpleTodayProvider.overrideWithValue(DateTime(2026, 12, 31)),
-            simpleLessonProvider.overrideWith((ref) => Stream.value(lesson)),
+            simpleLessonProvider.overrideWith(
+              (ref) => lessons ?? Stream.value(lesson),
+            ),
             simpleLessonRepositoryProvider.overrideWithValue(
               _NoFiles(storage, folder),
             ),
@@ -464,6 +568,34 @@ void main() {
       voice.ends.add(null);
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    });
+
+    testWidgets('a newer lesson waits until the page is opened again', (
+      tester,
+    ) async {
+      final lessons = StreamController<SimpleLesson?>();
+      addTearDown(lessons.close);
+      lessons.add(_lesson);
+      final voice = await pump(tester, lessons: lessons.stream);
+      await tester.tap(find.text('ལེའུ་བདུན་མ།'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.play_arrow));
+      await tester.pumpAndSettle();
+      for (final next in [
+        SimpleLesson(
+          id: 'newer',
+          title: 'གསར་པ།',
+          text: 'ཨ།',
+          parts: _lesson.parts,
+        ),
+        null,
+      ]) {
+        lessons.add(next);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('ཀ་ཁ། ག་ང་།'), findsOneWidget);
+        expect(find.byIcon(Icons.pause), findsOneWidget);
+      }
+      expect(voice.loads, hasLength(1));
     });
 
     for (final (size, scale) in [

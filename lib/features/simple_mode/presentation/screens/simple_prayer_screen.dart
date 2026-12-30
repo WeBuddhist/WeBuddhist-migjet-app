@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -55,6 +54,7 @@ class _SimplePrayerScreenState extends ConsumerState<SimplePrayerScreen>
   bool _isTouched = false;
 
   LessonPlayer? _lesson;
+  SimpleLesson? _latest;
 
   @override
   void initState() {
@@ -71,12 +71,19 @@ class _SimplePrayerScreenState extends ConsumerState<SimplePrayerScreen>
     super.dispose();
   }
 
-  /// The player for [lesson]. A newer answer about the same recordings keeps
-  /// the one that is playing.
+  /// Opens the first lesson that comes, and keeps it until the elder leaves
+  /// the page: a newer one must not stop the teacher in the middle.
+  void _follow(SimpleLesson? latest) {
+    if (latest == null || identical(latest, _latest)) return;
+    _latest = latest;
+    // Also for the same lesson: its web addresses are new.
+    if (_lesson == null || _lesson!.lesson.id == latest.id) {
+      ref.read(simpleLessonRepositoryProvider).download(latest).ignore();
+    }
+    _lesson ??= _playerFor(latest);
+  }
+
   LessonPlayer _playerFor(SimpleLesson lesson) {
-    final current = _lesson;
-    if (current != null && _sameParts(current.lesson, lesson)) return current;
-    current?.dispose();
     final repository = ref.read(simpleLessonRepositoryProvider);
     var wasPlaying = false;
     var hadFailed = false;
@@ -84,14 +91,11 @@ class _SimplePrayerScreenState extends ConsumerState<SimplePrayerScreen>
       lesson: lesson,
       voice: ref.read(lessonVoiceProvider)(),
       storage: ref.read(localStorageServiceProvider),
-      // Web addresses run out after a while: ask for the newest one.
-      locate: (part) {
-        final parts =
-            ref.read(simpleLessonProvider).valueOrNull?.parts ?? const [];
-        return repository.locate(
-          parts.where((p) => p.id == part.id).firstOrNull ?? part,
-        );
-      },
+      // Web addresses run out after a while: use the newest one.
+      locate:
+          (part) => repository.locate(
+            _latest?.parts.where((p) => p.id == part.id).firstOrNull ?? part,
+          ),
     );
     player.addListener(() {
       if (player.failed && !hadFailed) ref.invalidate(simpleLessonProvider);
@@ -100,16 +104,8 @@ class _SimplePrayerScreenState extends ConsumerState<SimplePrayerScreen>
       wasPlaying = player.isPlaying;
       _keepScreenOn(wasPlaying);
     });
-    repository.download(lesson).ignore();
-    return _lesson = player;
+    return player;
   }
-
-  static bool _sameParts(SimpleLesson a, SimpleLesson b) =>
-      a.id == b.id &&
-      listEquals(
-        [for (final part in a.parts) part.id],
-        [for (final part in b.parts) part.id],
-      );
 
   double get _textSize =>
       SimpleTextStepNotifier.sizes[ref.read(simpleTextStepProvider)];
@@ -227,11 +223,11 @@ class _SimplePrayerScreenState extends ConsumerState<SimplePrayerScreen>
     if (home == null || prayers == null || brick == null) {
       return const Scaffold();
     }
-    final lesson =
-        brick.lessons == null
-            ? null
-            : ref.watch(simpleLessonProvider).valueOrNull;
-    final player = lesson == null ? null : _playerFor(lesson);
+    if (brick.lessons != null) {
+      _follow(ref.watch(simpleLessonProvider).valueOrNull);
+    }
+    final player = _lesson;
+    final lesson = player?.lesson;
     final l10n = AppLocalizations.of(context)!;
     final brightness = Theme.of(context).brightness;
     final ink = home.ink(brightness);
